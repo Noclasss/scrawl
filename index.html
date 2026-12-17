@@ -204,7 +204,7 @@ function homeMsg(t){$('homeMsg').textContent=t}
 function newCode(){let s='';for(let i=0;i<5;i++)s+=CODE_CHARS[Math.random()*CODE_CHARS.length|0];return s}
 function getName(){myName=cleanName($('name').value);localStorage.scrawlName=myName;return myName}
 // relay/worker.js hands out short-lived Cloudflare TURN logins on port 443 so work firewalls can't block play
-const ICE_URL='';
+const ICE_URL='https://scrawl-turn.noclasss.workers.dev';
 let iceP=null;
 function peerOpts(){
   if(!ICE_URL)return Promise.resolve({debug:0});
