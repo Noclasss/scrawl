@@ -203,9 +203,17 @@ function toHost(m){if(isHost)handle(myId,m);else if(hostConn&&hostConn.open)host
 function homeMsg(t){$('homeMsg').textContent=t}
 function newCode(){let s='';for(let i=0;i<5;i++)s+=CODE_CHARS[Math.random()*CODE_CHARS.length|0];return s}
 function getName(){myName=cleanName($('name').value);localStorage.scrawlName=myName;return myName}
-function createRoom(){
+// relay/worker.js hands out short-lived Cloudflare TURN logins on port 443 so work firewalls can't block play
+const ICE_URL='';
+let iceP=null;
+function peerOpts(){
+  if(!ICE_URL)return Promise.resolve({debug:0});
+  return iceP||(iceP=fetch(ICE_URL,{signal:AbortSignal.timeout(5000)}).then(r=>r.ok?r.json():null).catch(()=>null)
+    .then(j=>{const s=j&&j.iceServers;return s?{debug:0,config:{iceServers:[].concat(s)}}:{debug:0}}));
+}
+async function createRoom(){
   getName();code=newCode();homeMsg('Creating room...');
-  peer=new Peer(PREFIX+code,{debug:0});
+  peer=new Peer(PREFIX+code,await peerOpts());
   peer.on('open',id=>{isHost=true;myId=id;G=newGame();addPlayer(myId,myName,myAv);setInterval(tick,1000);enterGame();sync()});
   peer.on('connection',c=>{
     c.on('data',d=>handle(c.peer,d));c.on('close',()=>removePlayer(c.peer));
@@ -214,11 +222,12 @@ function createRoom(){
   peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();createRoom()}else if(!myId)homeMsg('Could not create room: '+e.type);else sysChat('Connection problem: '+e.type)});
   addEventListener('beforeunload',e=>{if(G&&G.players.length>1){e.preventDefault();e.returnValue=''}});
 }
-function joinRoom(){
+async function joinRoom(){
   getName();code=$('codeIn').value.toUpperCase().replace(/[^A-Z]/g,'');
   if(code.length!==5)return homeMsg('Room codes are 5 letters.');
   homeMsg('Joining '+code+'...');
-  peer=new Peer({debug:0});
+  peer=new Peer(await peerOpts());
+  setTimeout(()=>{if(!(hostConn&&hostConn.open)&&!$('home').hidden)homeMsg('Still can\'t reach room '+code+'. The network may be blocking it. Try again, or use phone data.')},20000);
   peer.on('open',id=>{
     myId=id;hostConn=peer.connect(PREFIX+code,{reliable:true,serialization:'json'});
     hostConn.on('open',()=>{hostConn.send({t:'hello',name:myName,av:myAv});enterGame()});
