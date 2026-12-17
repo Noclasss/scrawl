@@ -23,6 +23,10 @@ label{display:grid;gap:4px;text-align:left}
 #topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#2a2752;border-radius:12px;padding:6px 12px;margin-bottom:8px;font-weight:700}
 #hint{font-family:monospace;font-size:22px;white-space:pre}
 #timer{font-size:22px;min-width:3ch}
+#bar{height:10px;background:#3a3670;border-radius:5px;margin:-4px 0 8px;overflow:hidden}#bar i{display:block;height:100%;background:#6ee07f;transition:width 1s linear}
+.low #bar i{background:#ff5c5c;animation:pulse .5s infinite alternate}.low #timer{color:#ff5c5c}@keyframes pulse{to{opacity:.5}}
+#clue{background:#ffd23f;color:#1d1b3a;font-weight:700;border-radius:10px;padding:6px 12px;margin-bottom:8px;text-align:center}
+.kick{padding:0 6px;font-size:12px;margin-left:4px}
 #canvasWrap{position:relative}
 canvas{width:100%;aspect-ratio:4/3;background:#fff;border-radius:12px;display:block;touch-action:none;cursor:crosshair}
 #overlay{position:absolute;inset:0;background:rgba(29,27,58,.93);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;overflow:auto;text-align:center}
@@ -51,6 +55,7 @@ canvas{width:100%;aspect-ratio:4/3;background:#fff;border-radius:12px;display:bl
   <div id="players" aria-label="Players"></div>
   <div>
     <div id="topbar"><span id="timer" aria-label="Seconds left"></span><span id="hint" aria-live="polite"></span><span id="roundLbl"></span></div>
+    <div id="bar" role="progressbar" aria-label="Time left"><i></i></div><div id="clue" hidden aria-live="assertive"></div>
     <div id="canvasWrap"><canvas id="cv" width="800" height="600" aria-label="Drawing board"></canvas><div id="overlay"></div></div>
     <div id="tools" hidden></div>
   </div>
@@ -61,17 +66,26 @@ canvas{width:100%;aspect-ratio:4/3;background:#fff;border-radius:12px;display:bl
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const W=800,H=600,PREFIX='scrawl-v1-',CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ',CHOOSE_S=15,REVEAL_S=6,MAX_PLAYERS=12;
-const WORDS=('apple,banana,pizza,burger,cake,cookie,ice cream,carrot,pineapple,cheese,egg,donut,sandwich,popcorn,lemon,cherry,grapes,watermelon,'+
-'cat,dog,fish,bird,horse,cow,pig,sheep,lion,tiger,elephant,giraffe,monkey,penguin,shark,whale,octopus,snail,spider,butterfly,bee,frog,snake,turtle,rabbit,owl,duck,dinosaur,dragon,unicorn,crab,bat,'+
-'house,castle,bridge,tower,tent,lighthouse,igloo,church,school,hospital,windmill,pyramid,'+
-'car,bus,train,plane,rocket,boat,bicycle,tractor,submarine,helicopter,skateboard,scooter,'+
-'sun,moon,star,cloud,rain,snowman,rainbow,lightning,volcano,mountain,island,beach,tree,flower,cactus,mushroom,leaf,river,waterfall,tornado,'+
-'chair,table,bed,lamp,clock,phone,computer,television,camera,guitar,piano,drum,trumpet,umbrella,key,door,window,ladder,scissors,hammer,toothbrush,candle,glasses,crown,hat,shoe,sock,glove,backpack,balloon,kite,gift,book,pencil,envelope,trophy,anchor,magnet,battery,lightbulb,'+
-'robot,ghost,alien,pirate,wizard,ninja,mermaid,vampire,zombie,superhero,astronaut,clown,king,princess,witch,'+
-'football,basketball,tennis,bowling,golf,swimming,fishing,camping,dancing,painting,sleeping,running,juggling,surfing,skiing,'+
-'heart,eye,nose,hand,foot,tooth,brain,skeleton,beard,smile,'+
-'christmas tree,santa,reindeer,fireworks,birthday,treasure,map,compass,sword,shield,bomb,flag,mask,parachute,rollercoaster,ferris wheel,sandcastle,hot dog,spaghetti,toaster,fridge,bathtub,toilet,vacuum,mailbox,traffic light,snowflake,fire,smoke,shadow').split(',');
+const W=800,H=600,PREFIX='scrawl-v1-',CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ',CHOOSE_S=15,CLUE_S=15,REVEAL_S=6,MAX_PLAYERS=12;
+// category is the clue shown when time is nearly up; list kept office-safe on purpose
+const GROUPS={
+'a food':'apple,banana,pizza,burger,cake,cookie,ice cream,carrot,pineapple,cheese,egg,donut,sandwich,popcorn,lemon,cherry,grapes,watermelon,hot dog,spaghetti,pancake,cupcake,taco,sushi',
+'an animal':'cat,dog,fish,bird,horse,cow,pig,sheep,lion,tiger,elephant,giraffe,monkey,penguin,shark,whale,octopus,snail,spider,butterfly,bee,frog,snake,turtle,rabbit,owl,duck,crab,bat,reindeer,zebra,kangaroo,flamingo,hedgehog',
+'a place or building':'house,castle,bridge,tower,tent,lighthouse,igloo,school,hospital,windmill,pyramid,library,farm,zoo,airport,office',
+'a vehicle':'car,bus,train,plane,rocket,boat,bicycle,tractor,submarine,helicopter,skateboard,scooter,fire truck,hot air balloon',
+'nature or weather':'sun,moon,star,cloud,rain,snowman,rainbow,lightning,volcano,mountain,island,beach,tree,flower,cactus,mushroom,leaf,river,waterfall,tornado,snowflake,fire,shadow',
+'an object':'chair,table,bed,lamp,clock,phone,computer,television,camera,guitar,piano,drum,trumpet,umbrella,key,door,window,ladder,scissors,hammer,toothbrush,candle,glasses,crown,hat,shoe,sock,glove,backpack,balloon,kite,gift,book,pencil,envelope,trophy,anchor,magnet,battery,lightbulb,compass,map,flag,mask,toaster,fridge,vacuum,mailbox,traffic light,stapler,keyboard,mug,headphones',
+'a character':'robot,ghost,alien,pirate,wizard,ninja,mermaid,superhero,astronaut,clown,king,princess,dragon,unicorn,dinosaur,santa,snowman',
+'an activity':'football,basketball,tennis,bowling,golf,swimming,fishing,camping,dancing,painting,sleeping,running,juggling,surfing,skiing,cooking,reading,singing',
+'a body part':'eye,nose,hand,foot,tooth,ear,beard,smile',
+'a thing you celebrate with':'christmas tree,fireworks,birthday,treasure,party hat,present,parachute,rollercoaster,ferris wheel,sandcastle'};
+const CAT={};for(const k in GROUPS)GROUPS[k].split(',').forEach(w=>CAT[w]=CAT[w]||k);
+const WORDS=Object.keys(CAT);
+// shortcut: small blocklist on whole words, swap for a proper library if strangers ever play
+const BAD=/\b(fuck\w*|shit\w*|bitch\w*|cunt\w*|dicks?|dickhead\w*|cocks?|puss(y|ies)|twat\w*|wank\w*|bastard\w*|bollocks|arse(hole)?s?|ass(hole)?s?|slut\w*|whore\w*|porn\w*|sex\w*|penis\w*|vagina\w*|boob\w*|tits|nigg\w*|fag\w*|retard\w*|rape\w*|nazi\w*|piss\w*|crap|bellend|pricks?|nude\w*|naked)\b/gi;
+const deleet=s=>String(s).replace(/[@4]/g,'a').replace(/3/g,'e').replace(/[1!|]/g,'i').replace(/0/g,'o').replace(/[5$]/g,'s').replace(/7/g,'t');
+const isBad=s=>{const d=deleet(s).toLowerCase();return[d,d.replace(/(.)\1+/g,'$1')].some(x=>{BAD.lastIndex=0;return BAD.test(x)})};
+const clean=s=>isBad(s)?String(s).replace(/\S/g,'*'):String(s);
 const COLORS=['#000000','#ffffff','#7f7f7f','#c3c3c3','#e53935','#ff8a65','#fb8c00','#fdd835','#43a047','#9ccc65','#1e88e5','#4fc3f7','#8e24aa','#f06292','#6d4c41','#ffcc80'];
 
 // ---- pure helpers ----
@@ -83,7 +97,7 @@ const mask=(w,rev)=>[...w].map((c,i)=>c===' '||rev.includes(i)?c:'_').join('');
 const guessPoints=(left,time,order)=>Math.max(50,Math.round(50+350*left/time)-20*order);
 const drawerPoints=(n,total)=>total?Math.round(250*n/total):0;
 function pickWords(pool,n){const a=[...new Set(pool)];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,n)}
-const cleanName=s=>String(s||'').replace(/[^\x20-\x7e]/g,'').trim().slice(0,16)||'Player';
+const cleanName=s=>{s=String(s||'').replace(/[^\x20-\x7e]/g,'').trim().slice(0,16);return s&&!isBad(s)?s:'Player'};
 function cleanOp(o){
   if(!o||!/^#[0-9a-f]{6}$/i.test(o.c))return null;
   if(o.k==='f')return{k:'f',c:o.c,x:clamp(o.x|0,0,W-1),y:clamp(o.y|0,0,H-1)};
@@ -91,7 +105,7 @@ function cleanOp(o){
     return{k:'s',id:String(o.id).slice(0,40),c:o.c,w:clamp(+o.w||4,1,60),p:o.p.map(Math.round)};
   return null;
 }
-function parseWords(t){return[...new Set(String(t||'').split(/[,\n]/).map(norm).filter(w=>w.length>0&&w.length<=30))].slice(0,500)}
+function parseWords(t){return[...new Set(String(t||'').split(/[,\n]/).map(norm).filter(w=>w.length>0&&w.length<=30&&!isBad(w)))].slice(0,500)}
 
 // ---- canvas ----
 const cv=$('cv'),ctx=cv.getContext('2d',{willReadFrequently:true});
@@ -165,11 +179,11 @@ function enterGame(){
 
 // ---- host game logic ----
 let G=null;
-function newGame(){return{phase:'lobby',players:[],s:{rounds:3,time:80,custom:[],customOnly:false},round:0,queue:[],drawer:null,word:'',choices:[],left:0,chooseLeft:0,revealLeft:0,revealed:[],guessOrder:0}}
+function newGame(){return{phase:'lobby',players:[],s:{rounds:3,time:80,custom:[],customOnly:false},round:0,queue:[],drawer:null,word:'',choices:[],left:0,chooseLeft:0,revealLeft:0,revealed:[],guessOrder:0,clue:''}}
 const find=id=>G.players.find(p=>p.id===id);
 function addPlayer(id,name){G.players.push({id,name,score:0,guessed:false})}
 function pub(){return{phase:G.phase,round:G.round,rounds:G.s.rounds,time:G.s.time,drawer:G.drawer,
-  left:G.phase==='choose'?G.chooseLeft:G.left,hint:G.word?mask(G.word,G.revealed):'',word:G.phase==='reveal'?G.word:'',host:myId,
+  left:G.phase==='choose'?G.chooseLeft:G.left,hint:G.word?mask(G.word,G.revealed):'',clue:G.phase==='draw'?G.clue:'',word:G.phase==='reveal'?G.word:'',host:myId,
   players:G.players.map(({id,name,score,guessed})=>({id,name,score,guessed}))}}
 function sync(){bcast({t:'state',s:pub()})}
 function sysChat(text,kind){const m={t:'chat',kind:kind||'sys',text};if(G)bcast(m);else recv(m)}
@@ -183,7 +197,7 @@ function nextRound(){
   G.queue=G.players.map(p=>p.id);nextTurn();
 }
 function nextTurn(){
-  G.players.forEach(p=>p.guessed=false);G.word='';G.revealed=[];G.guessOrder=0;
+  G.players.forEach(p=>p.guessed=false);G.word='';G.revealed=[];G.guessOrder=0;G.clue='';
   let d;while((d=G.queue.shift())&&!find(d));
   if(!d)return nextRound();
   G.drawer=d;G.choices=pickWords(pool(),3);G.phase='choose';G.chooseLeft=CHOOSE_S;
@@ -197,6 +211,10 @@ function revealOne(){
   const hidden=[...G.word].map((c,i)=>i).filter(i=>G.word[i]!==' '&&!G.revealed.includes(i));
   if(hidden.length>2)G.revealed.push(hidden[Math.random()*hidden.length|0]);
 }
+function giveClue(){
+  G.clue='Clue: it\'s '+(CAT[G.word]||'a word starting with "'+G.word[0].toUpperCase()+'"');revealOne();
+  sysChat('\u23F0 '+CLUE_S+' seconds left! '+G.clue,'close');
+}
 function endTurn(){
   const gs=G.players.filter(p=>p.id!==G.drawer),d=find(G.drawer);
   if(d)d.score+=drawerPoints(gs.filter(p=>p.guessed).length,gs.length);
@@ -208,6 +226,7 @@ function tick(){
   else if(G.phase==='draw'){
     G.left--;
     if(G.left===Math.floor(G.s.time/2)||G.left===Math.floor(G.s.time/4))revealOne();
+    if(G.left===CLUE_S)giveClue();
     if(G.left<=0)return endTurn();
   }
   else if(G.phase==='reveal'){if(--G.revealLeft<=0)return nextTurn()}
@@ -225,7 +244,7 @@ function removePlayer(id){
   sync();
 }
 function guess(p,text){
-  text=String(text||'').slice(0,80).trim();if(!p||!text)return;
+  text=clean(String(text||'').slice(0,80).trim());if(!p||!text)return;
   const drawing=G.phase==='draw';
   if(drawing&&p.id!==G.drawer&&!p.guessed){
     if(norm(text)===norm(G.word)){
@@ -256,6 +275,7 @@ function handle(id,m){
     case 'op':if(drawerNow){const op=cleanOp(m.op);if(op){if(id!==myId)applyOp(op);bcast({t:'op',op},id)}}break;
     case 'undo':if(drawerNow){ops.pop();bcast({t:'ops',ops})}break;
     case 'clear':if(drawerNow){ops=[];bcast({t:'ops',ops})}break;
+    case 'kick':if(id===myId&&m.id!==myId&&conns[m.id]){send(m.id,{t:'chat',kind:'sys',text:'The host removed you from the room.'});const c=conns[m.id];removePlayer(m.id);setTimeout(()=>c.close(),300)}break;
     case 'guess':guess(p,m.text);break;
   }
 }
@@ -286,8 +306,11 @@ function el(tag,props,...kids){const e=Object.assign(document.createElement(tag)
 function render(){
   const pl=$('players');pl.replaceChildren(el('b',{},'Players'));
   [...V.players].sort((a,b)=>b.score-a.score).forEach((p,i)=>pl.append(el('div',{className:'pl'+(p.id===myId?' me':'')+(p.guessed?' ok':'')},
-    el('span',{},(i+1)+'. '+p.name+(p.id===V.drawer&&V.phase!=='end'?' \u270F\uFE0F':'')+(p.id===V.host?' \u{1F451}':'')),el('span',{},String(p.score)))));
-  $('timer').textContent=V.phase==='draw'||V.phase==='choose'?V.left:'';
+    el('span',{},(i+1)+'. '+p.name+(p.id===V.drawer&&V.phase!=='end'?' \u270F\uFE0F':'')+(p.id===V.host?' \u{1F451}':'')),el('span',{},String(p.score),isHost&&p.id!==myId?el('button',{className:'alt kick',title:'Remove '+p.name,ariaLabel:'Remove '+p.name,onclick:()=>confirm('Remove '+p.name+' from the room?')&&toHost({t:'kick',id:p.id})},'\u2715'):''))));
+  const timed=V.phase==='draw'||V.phase==='choose',total=V.phase==='choose'?CHOOSE_S:V.time;
+  $('timer').textContent=timed?V.left:'';$('bar').hidden=!timed;$('bar').firstChild.style.width=timed?100*V.left/total+'%':'0';
+  $('game').classList.toggle('low',V.phase==='draw'&&V.left<=CLUE_S);
+  $('clue').hidden=!V.clue||!!myWord;$('clue').textContent=V.clue||'';
   $('roundLbl').textContent=V.round&&V.phase!=='lobby'?'Round '+Math.min(V.round,V.rounds)+'/'+V.rounds:'';
   const w=V.phase==='draw'?(myWord||V.hint):V.phase==='reveal'?V.word:'';
   $('hint').textContent=w?w.split('').join(' ')+(myWord&&V.phase==='draw'?'':'  ('+w.replace(/ /g,'').length+')'):'';
@@ -377,6 +400,10 @@ if(location.hash==='#test'){
   ok(new Set(WORDS).size===WORDS.length,'word list has no duplicates');
   ok(parseWords('Bob, bob,\n Big Dave ,,')+''==='bob,big dave','parseWords');
   ok(cleanOp({k:'s',c:'#000000',w:5,p:[1,2,3]})===null&&cleanOp({k:'s',c:'red',w:5,p:[1,2]})===null&&cleanOp({k:'f',c:'#00ff00',x:9999,y:-5}).x===W-1,'cleanOp validates');
+  ok(isBad('what the FUCK')&&isBad('sh1t')&&isBad('a$$hole')&&isBad('fuuuck')&&!isBad('class glass scunthorpe assess cockatoo arsenal')&&!isBad('passion'),'blocklist');
+  ok(clean('you dick')==='*** ****'&&clean('nice one')==='nice one','chat filter');
+  ok(WORDS.every(w=>!isBad(w)),'word list is office safe');
+  ok(cleanName('bitch')==='Player'&&parseWords('cat,shit')+''==='cat','names and custom words filtered');
   ok(cleanName('<b>\u00E9vil</b>name that is too long')==='<b>vil</b>name t','cleanName');
   // drawing: chunks merge, fill stays inside a closed box
   ops=[];redraw();
@@ -397,6 +424,7 @@ if(location.hash==='#test'){
   handle('B',{t:'op',op:{k:'f',c:'#000000',x:1,y:1}});ok(ops.length===0,'guesser cannot draw');
   handle('H',{t:'guess',text:'I am drawing '+word});ok(!log.some(m=>JSON.stringify(m).includes(word)),'no word leaks to guesser before guess');
   for(let i=0;i<20;i++)tick();ok(G.revealed.length===(word.replace(/ /g,'').length>2?1:0),'hint revealed at half time');
+  for(let i=0;i<5;i++)tick();ok(G.left===CLUE_S&&G.clue.includes(CAT[word])&&V.clue===G.clue&&G.revealed.length===(word.replace(/ /g,'').length>3?2:G.revealed.length),'clue at '+CLUE_S+'s left');
   handle('B',{t:'guess',text:word.toUpperCase()+'!'});
   ok(find('B').guessed===false||G.phase==='reveal','correct guess ends turn when all guessed');
   ok(find('B').score>50&&find('H').score===250&&log.some(m=>m.t==='word'),'scores after guess');
@@ -408,6 +436,7 @@ if(location.hash==='#test'){
   for(let i=0;i<REVEAL_S;i++)tick();ok(G.phase==='end'&&V.phase==='end','game ends after rounds');
   ok(gallery.length===2,'gallery captured both drawings');
   handle('H',{t:'again'});handle('H',{t:'start',s:{rounds:2,time:30,custom:'aa,bb,cc',customOnly:true}});ok(['aa','bb','cc'].includes(G.choices[0]),'custom-only words');
+  handle('B',{t:'kick',id:'H'});ok(G.players.length===2,'guest cannot kick');
   removePlayer('B');ok(G.phase==='lobby'&&G.players.length===1,'leaving drops back to lobby');
   $('home').hidden=true;$('testOut').hidden=false;$('testOut').textContent=(fails?fails+' FAILED':'ALL PASSED')+'\n'+out.join('\n');
 }
