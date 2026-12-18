@@ -22,6 +22,8 @@ button.alt{background:var(--line);color:var(--ink);box-shadow:0 4px 0 #23204a}bu
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 input,select,textarea{font:inherit;padding:9px 12px;border-radius:12px;border:3px solid var(--line);background:#fff;color:#111}
 label{display:grid;gap:4px;text-align:left;font-weight:600}
+label.present{display:flex;gap:8px;align-items:center;font-weight:400;font-size:14px;opacity:.85}label.present input{width:20px;height:20px;accent-color:var(--sun)}
+body.presenting #chatForm{display:none}body.presenting #hint{font-size:36px}
 .card{max-width:460px;width:calc(100% - 24px);margin:24px auto;background:var(--panel);padding:28px;border-radius:24px;display:grid;gap:14px;box-shadow:0 12px 0 #15132c,0 20px 40px #0006;border:3px solid var(--line)}
 .hero{text-align:center}.hero .logo{font-size:84px}.hero p{margin:6px 0 0;font-size:18px;opacity:.9}
 .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.chips span{background:#1d1b3a;border-radius:999px;padding:3px 10px;font-size:13px}
@@ -98,6 +100,7 @@ canvas{width:100%;aspect-ratio:4/3;background:#fff;border-radius:15px;display:bl
   <div class="chips"><span>&#x1F6AB; No ads</span><span>&#x1F512; Private rooms</span><span>&#x270D;&#xFE0F; Your own words</span><span>&#x1F5BC;&#xFE0F; Keep the drawings</span></div>
   <div class="who"><button id="avBtn" class="alt" title="Change avatar" aria-label="Change avatar"></button><label>Your name <input id="name" maxlength="16" autocomplete="nickname" placeholder="e.g. Picasso"></label></div>
   <button id="createBtn">Create a private room</button>
+  <label class="present"><input type="checkbox" id="present"> &#x1F4FA; Present on this screen. I&#39;m hosting on a big screen and won&#39;t play.</label>
   <div class="or">or join friends</div>
   <div class="row"><input id="codeIn" placeholder="CODE" maxlength="5" aria-label="Room code" autocapitalize="characters"><button id="joinBtn" class="alt">Join</button></div>
   <p id="homeMsg" class="msg" role="status"></p>
@@ -195,10 +198,11 @@ function flood(x,y,hex){
 }
 
 // ---- networking ----
-let peer=null,hostConn=null,isHost=false,myId='',myName='',code='',myAv=clamp(parseInt(localStorage.scrawlAv,10)||Math.random()*AVATARS.length|0,0,AVATARS.length-1);
+let presenting=false,peer=null,hostConn=null,isHost=false,myId='',myName='',code='',myAv=clamp(parseInt(localStorage.scrawlAv,10)||Math.random()*AVATARS.length|0,0,AVATARS.length-1);
 const conns={};
 function send(id,m){if(id===myId)recv(m);else if(conns[id]&&conns[id].open)conns[id].send(m)}
-function bcast(m,except){G.players.forEach(p=>p.id!==except&&send(p.id,m))}
+// a presenting host isn't a player but still sees everything public (it already drew relayed strokes in handle)
+function bcast(m,except){G.players.forEach(p=>p.id!==except&&send(p.id,m));if(presenting&&except!==myId&&m.t!=='op')recv(m)}
 function toHost(m){if(isHost)handle(myId,m);else if(hostConn&&hostConn.open)hostConn.send(m)}
 function homeMsg(t){$('homeMsg').textContent=t}
 function newCode(){let s='';for(let i=0;i<5;i++)s+=CODE_CHARS[Math.random()*CODE_CHARS.length|0];return s}
@@ -212,9 +216,9 @@ function peerOpts(){
     .then(j=>{const s=j&&j.iceServers;return s?{debug:0,config:{iceServers:[].concat(s)}}:{debug:0}}));
 }
 async function createRoom(){
-  getName();code=newCode();homeMsg('Creating room...');
+  presenting=$('present').checked;if(!presenting)getName();code=newCode();homeMsg('Creating room...');
   peer=new Peer(PREFIX+code,await peerOpts());
-  peer.on('open',id=>{isHost=true;myId=id;G=newGame();addPlayer(myId,myName,myAv);setInterval(tick,1000);enterGame();sync()});
+  peer.on('open',id=>{isHost=true;myId=id;G=newGame();if(!presenting)addPlayer(myId,myName,myAv);setInterval(tick,1000);enterGame();sync()});
   peer.on('connection',c=>{
     c.on('data',d=>handle(c.peer,d));c.on('close',()=>removePlayer(c.peer));
     c.on('open',()=>{conns[c.peer]=c});
@@ -237,7 +241,7 @@ async function joinRoom(){
   peer.on('error',e=>homeMsg(e.type==='peer-unavailable'?'Room '+code+' not found. Check the code?':'Could not join: '+e.type));
 }
 function enterGame(){
-  $('home').hidden=true;$('game').hidden=false;$('miniLogo').hidden=$('roomInfo').hidden=false;$('roomInfo').textContent='Room '+code;
+  $('home').hidden=true;$('game').hidden=false;$('miniLogo').hidden=$('roomInfo').hidden=false;$('roomInfo').textContent='Room '+code+(presenting?' \u00B7 \u{1F4FA} presenting':'');document.body.classList.toggle('presenting',presenting);
   location.hash=code;redraw();
 }
 
@@ -523,6 +527,18 @@ if(location.hash==='#test'){
   handle('H',{t:'again'});handle('H',{t:'start',s:{rounds:2,time:30,custom:'aa,bb,cc',customOnly:true}});ok(['aa','bb','cc'].includes(G.choices[0]),'custom-only words');
   handle('B',{t:'kick',id:'H'});ok(G.players.length===2,'guest cannot kick');
   removePlayer('B');ok(G.phase==='lobby'&&G.players.length===1,'leaving drops back to lobby');
+  // presenting host: runs the game, isn't a player, never sees the word before the reveal
+  presenting=true;G=newGame();V={phase:'lobby',players:[]};myWord='';ops=[];const lb=[],lc=[];
+  conns.B={open:true,send:m=>lb.push(JSON.parse(JSON.stringify(m)))};conns.C={open:true,send:m=>lc.push(JSON.parse(JSON.stringify(m)))};
+  handle('B',{t:'hello',name:'Bob'});handle('C',{t:'hello',name:'Cat'});handle('H',{t:'start',s:{rounds:1,time:40}});
+  ok(G.players.length===2&&!find('H')&&G.phase==='choose'&&G.drawer==='B'&&!choices,'presenter starts a game without playing or drawing');
+  handle('B',{t:'pick',i:0});const pword=G.word;
+  ok(V.phase==='draw'&&!myWord&&V.hint!==pword&&!JSON.stringify(V).includes('"'+pword+'"'),'presenter does not see the word while drawing');
+  handle('B',{t:'op',op:{k:'s',id:'p1',c:'#000000',w:6,p:[10,10,20,20]}});handle('B',{t:'op',op:{k:'s',id:'p1',c:'#000000',w:6,p:[20,20,30,30]}});
+  ok(ops.length===1&&ops[0].p.length===6&&lc.filter(m=>m.t==='op').length===2,'presenter shows each stroke once and relays it');
+  handle('H',{t:'guess',text:pword});ok(!G.players.some(p=>p.guessed),'presenter cannot guess');
+  handle('C',{t:'guess',text:pword});ok(V.phase==='reveal'&&V.word===pword,'presenter sees the word at the reveal');
+  presenting=false;
   $('home').hidden=true;$('testOut').hidden=false;$('testOut').textContent=(fails?fails+' FAILED':'ALL PASSED')+'\n'+out.join('\n');
 }
 </script>
