@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Gochi+Hand&display=swap" rel="stylesheet">
 <style>
-.qr{display:block;border-radius:12px;image-rendering:pixelated;max-width:100%;height:auto}.qrbox{display:grid;justify-items:center;gap:4px;font-size:14px;opacity:.9}.sideqr{display:grid;justify-items:center;gap:4px;margin-top:10px;font-size:13px;opacity:.85}.sideqr .qr{width:150px}
+.qr{display:block;border-radius:12px;image-rendering:pixelated;max-width:100%;height:auto}.qrbox{display:grid;justify-items:center;gap:4px;font-size:14px}.sideqr{display:grid;justify-items:center;gap:4px;margin-top:10px;font-size:13px}.sideqr .qr{width:150px}
 :root{--bg:#1d1b3a;--panel:#2a2752;--line:#3a3670;--ink:#f4f1ff;--sun:#ffd23f;--mint:#6ee07f;--coral:#ff6b6b;--sky:#7fd8ff;--pink:#ff8fd8}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;font:16px/1.4 Fredoka,system-ui,sans-serif;color:var(--ink);
@@ -418,7 +418,7 @@ function renderOverlay(){
   const link=location.href.split('#')[0]+'#'+code,nameOf=id=>{const p=V.players.find(p=>p.id===id);return p?p.name:'Someone'};
   if(V.phase==='lobby'){
     const copy=el('button',{className:'alt',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(link);copy.textContent='\u2714 Copied!'}},'\u{1F517} Copy invite link');
-    o.append(el('h2',{},'Get your friends in'),el('div',{className:'code',ariaLabel:'Room code '+code},code),(c=>c&&el('div',{className:'qrbox'},c,'Scan with your phone camera to join'))(qrCanvas(joinLink(),presenting?320:180)),copy);
+    const qc=qrCanvas(joinLink(),presenting?230:150);o.append(el('h2',{},'Get your friends in'),el('div',{style:'display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap'},qc?el('div',{className:'qrbox'},qc,'Scan to join'):'',el('div',{style:'display:grid;gap:10px;justify-items:center'},el('div',{className:'code',ariaLabel:'Room code '+code},code),copy)));
     if(isHost){
       const r=el('select',{ariaLabel:'Rounds'});[1,2,3,4,5,6,8,10].forEach(n=>r.append(el('option',{value:n,selected:n===G.s.rounds},n+' rounds')));
       const t=el('select',{ariaLabel:'Draw time'});[30,45,60,80,100,120,150,180].forEach(n=>t.append(el('option',{value:n,selected:n===G.s.time},n+'s to draw')));
