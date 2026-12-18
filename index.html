@@ -2,9 +2,11 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Scrawl - draw &amp; guess with friends</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Gochi+Hand&display=swap" rel="stylesheet">
 <style>
+.qr{display:block;border-radius:12px;image-rendering:pixelated;max-width:100%;height:auto}.qrbox{display:grid;justify-items:center;gap:4px;font-size:14px;opacity:.9}.sideqr{display:grid;justify-items:center;gap:4px;margin-top:10px;font-size:13px;opacity:.85}.sideqr .qr{width:150px}
 :root{--bg:#1d1b3a;--panel:#2a2752;--line:#3a3670;--ink:#f4f1ff;--sun:#ffd23f;--mint:#6ee07f;--coral:#ff6b6b;--sky:#7fd8ff;--pink:#ff8fd8}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;font:16px/1.4 Fredoka,system-ui,sans-serif;color:var(--ink);
@@ -376,8 +378,20 @@ function confetti(){
 }
 const amDrawer=()=>V.phase==='draw'&&V.drawer===myId;
 function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+// QR code to join, drawn module by module so it stays sharp on a TV; white with a quiet zone so phones read it in dark mode too
+let qrJoin=null;
+function qrCanvas(text,px,label){
+  if(!window.qrcode)return null;
+  const q=qrcode(0,'M');q.addData(text);q.make();
+  const n=q.getModuleCount(),m=4,s=Math.max(2,Math.floor(px/(n+2*m))),c=document.createElement('canvas');
+  c.width=c.height=(n+2*m)*s;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+m)*s,(r+m)*s,s,s);
+  c.className='qr';c.setAttribute('role','img');c.setAttribute('aria-label',label||'QR code to join room '+code);return c;
+}
+const joinLink=()=>location.href.split('#')[0]+'#'+code;
+function sideQr(){if(!presenting)return null;qrJoin=qrJoin||qrCanvas(joinLink(),150);return qrJoin?el('div',{className:'sideqr'},qrJoin,el('div',{},'Scan to join')):null}
 function render(){
-  const pl=$('players');pl.replaceChildren(el('h3',{},'Players '+V.players.length+'/'+MAX_PLAYERS));
+  const pl=$('players');pl.replaceChildren(el('h3',{},'Players '+V.players.length+'/'+MAX_PLAYERS));const sq=V.phase!=='lobby'&&sideQr();
   [...V.players].sort((a,b)=>b.score-a.score).forEach((p,i)=>{
     const dr=p.id===V.drawer&&V.phase!=='end'&&V.phase!=='lobby';
     pl.append(el('div',{className:'pl'+(p.id===myId?' me':'')+(p.guessed?' ok':'')+(dr?' dr':'')},avEl(p.av|0),
@@ -385,6 +399,7 @@ function render(){
       el('span',{className:'pts'},String(p.score)),
       isHost&&p.id!==myId?el('button',{className:'alt kick',title:'Remove '+p.name,ariaLabel:'Remove '+p.name,onclick:()=>confirm('Remove '+p.name+' from the room?')&&toHost({t:'kick',id:p.id})},'\u2715'):''));
   });
+  if(sq)pl.append(sq);
   const timed=V.phase==='draw'||V.phase==='choose',total=V.phase==='choose'?CHOOSE_S:V.time;
   $('timer').style.visibility=timed?'':'hidden';$('timer').textContent=timed?V.left:'';$('timer').style.setProperty('--p',timed?100*V.left/total:0);$('topbar').style.visibility=V.phase==='lobby'?'hidden':'';$('bar').hidden=!timed;$('bar').firstChild.style.width=timed?100*V.left/total+'%':'0';
   $('game').classList.toggle('low',V.phase==='draw'&&V.left<=CLUE_S);
@@ -403,7 +418,7 @@ function renderOverlay(){
   const link=location.href.split('#')[0]+'#'+code,nameOf=id=>{const p=V.players.find(p=>p.id===id);return p?p.name:'Someone'};
   if(V.phase==='lobby'){
     const copy=el('button',{className:'alt',onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(link);copy.textContent='\u2714 Copied!'}},'\u{1F517} Copy invite link');
-    o.append(el('h2',{},'Get your friends in'),el('div',{className:'code',ariaLabel:'Room code '+code},code),copy);
+    o.append(el('h2',{},'Get your friends in'),el('div',{className:'code',ariaLabel:'Room code '+code},code),(c=>c&&el('div',{className:'qrbox'},c,'Scan with your phone camera to join'))(qrCanvas(joinLink(),presenting?320:180)),copy);
     if(isHost){
       const r=el('select',{ariaLabel:'Rounds'});[1,2,3,4,5,6,8,10].forEach(n=>r.append(el('option',{value:n,selected:n===G.s.rounds},n+' rounds')));
       const t=el('select',{ariaLabel:'Draw time'});[30,45,60,80,100,120,150,180].forEach(n=>t.append(el('option',{value:n,selected:n===G.s.time},n+'s to draw')));
