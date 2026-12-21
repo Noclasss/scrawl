@@ -42,6 +42,7 @@ body.presenting #chatForm{display:none}body.presenting #hint{font-size:36px}
 .pl{display:flex;align-items:center;gap:8px;padding:6px;border-radius:14px;margin-bottom:6px;background:#1d1b3a80;transition:background .3s}
 .pl .nm{flex:1;min-width:0;line-height:1.15}.pl .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl .nm small{opacity:.75}
 .pl .pts{font-weight:700;font-size:18px}
+#players.compact .pl{padding:3px 6px;margin-bottom:3px}#players.compact .av{width:30px;height:30px;font-size:17px;border-width:2px}#players.compact .pl .nm small{display:none}
 .pl.me{box-shadow:inset 0 0 0 3px var(--sun)}.pl.ok{background:#2e6b3f}.pl.ok .pts:after{content:' \2714'}
 .pl.dr .av,.wobble{animation:wob 1s infinite alternate}.wobble{width:84px;height:84px;font-size:48px}@keyframes wob{to{transform:rotate(12deg) scale(1.08)}}
 .kick{padding:0 7px;font-size:12px;box-shadow:none}
@@ -116,26 +117,27 @@ canvas{width:100%;aspect-ratio:4/3;background:#fff;border-radius:15px;display:bl
     <div id="tools" class="panel" hidden></div>
   </div>
   <div id="side"><h3>Guesses &amp; chat</h3><div id="chat" aria-live="polite"></div>
-    <form id="chatForm"><input id="chatIn" maxlength="80" placeholder="Type your guess..." aria-label="Guess or chat" autocomplete="off"></form></div>
+    <form id="chatForm"><input id="chatIn" maxlength="80" placeholder="Type your guess..." aria-label="Guess or chat" autocomplete="off" autocorrect="on" spellcheck="true" autocapitalize="off" enterkeyhint="send"></form></div>
 </section>
 <div id="fx" aria-hidden="true"></div>
 <div id="testOut" hidden></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const W=800,H=600,PREFIX='scrawl-v1-',CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ',CHOOSE_S=15,CLUE_S=15,REVEAL_S=6,MAX_PLAYERS=12;
+const W=800,H=600,PREFIX='scrawl-v1-',CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ',CHOOSE_S=15,CLUE_S=15,REVEAL_S=6,MAX_PLAYERS=20;
 // category is the clue shown when time is nearly up; list kept office-safe on purpose
 const GROUPS={
-'a food':'apple,banana,pizza,burger,cake,cookie,ice cream,carrot,pineapple,cheese,egg,donut,sandwich,popcorn,lemon,cherry,grapes,watermelon,hot dog,spaghetti,pancake,cupcake,taco,sushi',
-'an animal':'cat,dog,fish,bird,horse,cow,pig,sheep,lion,tiger,elephant,giraffe,monkey,penguin,shark,whale,octopus,snail,spider,butterfly,bee,frog,snake,turtle,rabbit,owl,duck,crab,bat,reindeer,zebra,kangaroo,flamingo,hedgehog',
-'a place or building':'house,castle,bridge,tower,tent,lighthouse,igloo,school,hospital,windmill,pyramid,library,farm,zoo,airport,office',
-'a vehicle':'car,bus,train,plane,rocket,boat,bicycle,tractor,submarine,helicopter,skateboard,scooter,fire truck,hot air balloon',
-'nature or weather':'sun,moon,star,cloud,rain,snowman,rainbow,lightning,volcano,mountain,island,beach,tree,flower,cactus,mushroom,leaf,river,waterfall,tornado,snowflake,fire,shadow',
-'an object':'chair,table,bed,lamp,clock,phone,computer,television,camera,guitar,piano,drum,trumpet,umbrella,key,door,window,ladder,scissors,hammer,toothbrush,candle,glasses,crown,hat,shoe,sock,glove,backpack,balloon,kite,gift,book,pencil,envelope,trophy,anchor,magnet,battery,lightbulb,compass,map,flag,mask,toaster,fridge,vacuum,mailbox,traffic light,stapler,keyboard,mug,headphones',
-'a character':'robot,ghost,alien,pirate,wizard,ninja,mermaid,superhero,astronaut,clown,king,princess,dragon,unicorn,dinosaur,santa,snowman',
-'an activity':'football,basketball,tennis,bowling,golf,swimming,fishing,camping,dancing,painting,sleeping,running,juggling,surfing,skiing,cooking,reading,singing',
-'a body part':'eye,nose,hand,foot,tooth,ear,beard,smile',
-'a thing you celebrate with':'christmas tree,fireworks,birthday,treasure,party hat,present,parachute,rollercoaster,ferris wheel,sandcastle'};
+'a food':'apple,banana,pizza,burger,cake,cookie,ice cream,carrot,pineapple,cheese,egg,donut,sandwich,popcorn,lemon,cherry,grapes,watermelon,hot dog,spaghetti,pancake,cupcake,taco,sushi,broccoli,avocado,pear,peach,coconut,strawberry,orange,potato,corn,onion,garlic,bread,toast,croissant,pretzel,waffle,muffin,pie,jelly,lollipop,candy cane,chocolate,milkshake,coffee,tea,soup,salad,noodles,burrito,kebab,chips,sausage,bacon,steak,chicken leg,fish and chips,sundae,cereal,jam,butter,peanut,cucumber,tomato,lemonade,gingerbread man,mince pie,christmas pudding,roast dinner,pasta,curry,dumpling,ramen,nachos,ice lolly,cheeseboard,beans on toast,pickle,doughnut holes',
+'an animal':'cat,dog,fish,bird,horse,cow,pig,sheep,lion,tiger,elephant,giraffe,monkey,penguin,shark,whale,octopus,snail,spider,butterfly,bee,frog,snake,turtle,rabbit,owl,duck,crab,bat,reindeer,zebra,kangaroo,flamingo,hedgehog,camel,hippo,rhino,gorilla,panda,koala,sloth,squirrel,fox,wolf,bear,deer,moose,goat,donkey,chicken,rooster,turkey,peacock,parrot,eagle,swan,seal,walrus,dolphin,jellyfish,starfish,seahorse,shrimp,ant,ladybird,caterpillar,worm,scorpion,lizard,crocodile,chameleon,mouse,hamster,guinea pig,llama,ostrich,toucan,beaver,otter,raccoon,polar bear,orca,puffin,badger,alpaca',
+'a place or building':'house,castle,bridge,tower,tent,lighthouse,igloo,school,hospital,windmill,pyramid,library,farm,zoo,airport,office,skyscraper,cinema,museum,bank,supermarket,bakery,garage,barn,treehouse,playground,swimming pool,stadium,train station,bus stop,petrol station,campsite,beach hut,pier,harbour,cave,desert,jungle,lift,car park,theatre,post office,launderette,greenhouse',
+'a vehicle':'car,bus,train,plane,rocket,boat,bicycle,tractor,submarine,helicopter,skateboard,scooter,fire truck,hot air balloon,taxi,ambulance,police car,motorbike,van,lorry,digger,crane,sailboat,canoe,hovercraft,spaceship,ufo,cable car,tram,rollerblades,sledge,unicycle,tricycle,wheelbarrow,pram,shopping trolley,forklift,steam train,monster truck,jet ski,go kart,double decker bus',
+'nature or weather':'sun,moon,star,cloud,rain,snowman,rainbow,lightning,volcano,mountain,island,beach,tree,flower,cactus,mushroom,leaf,river,waterfall,tornado,snowflake,fire,shadow,sunset,ocean,wave,iceberg,forest,palm tree,pine cone,acorn,rose,sunflower,tulip,daisy,grass,rock,cliff,puddle,fog,wind,storm,hurricane,planet,comet,galaxy,eclipse,snowball,icicle,coral,seaweed,sand,autumn,thunder,hailstones,shooting star,moonlight',
+'an object':'chair,table,bed,lamp,clock,phone,computer,television,camera,guitar,piano,drum,trumpet,umbrella,key,door,window,ladder,scissors,hammer,toothbrush,candle,glasses,crown,hat,shoe,sock,glove,backpack,balloon,kite,gift,book,pencil,envelope,trophy,anchor,magnet,battery,lightbulb,compass,map,flag,mask,toaster,fridge,vacuum,mailbox,traffic light,stapler,keyboard,mug,headphones,sofa,bookshelf,mirror,toothpaste,hairbrush,comb,towel,soap,kettle,teapot,fork,spoon,plate,bowl,frying pan,saucepan,oven,microwave,washing machine,iron,broom,mop,bucket,spade,rake,watering can,lawnmower,hose,torch,lantern,plug,remote control,laptop,tablet,printer,microphone,speaker,radio,record player,joystick,dice,playing cards,chess,jigsaw,yo yo,teddy bear,doll,suitcase,wallet,coin,credit card,calendar,notebook,paperclip,pen,crayon,paintbrush,ruler,calculator,globe,telescope,microscope,magnifying glass,binoculars,hourglass,alarm clock,doorbell,padlock,chain,rope,toolbox,screwdriver,saw,drill,nail,spanner,glue,sticky tape,stamp,parcel,bin,light switch,fan,radiator,fireplace,chimney,curtain,pillow,blanket,sleeping bag,slippers,scarf,mittens,wellies,sunglasses,watch,ring,necklace,bow tie,tie,handbag,belt,jumper,dress,shorts,trainers,cap,helmet,wig,magic wand,top hat,medal,ticket,newspaper,postcard,photo frame,vase,plant pot,fish bowl,bird cage,kennel,traffic cone,tennis racket,hula hoop,snow globe,piggy bank',
+'a character':'robot,ghost,alien,pirate,wizard,ninja,mermaid,superhero,astronaut,clown,king,princess,dragon,unicorn,dinosaur,santa,snowman,fairy,elf,giant,troll,scarecrow,chef,doctor,nurse,firefighter,police officer,farmer,teacher,builder,postman,pilot,sailor,cowboy,knight,viking,caveman,magician,ballerina,referee,lifeguard,gardener,artist,scientist,detective,angel,queen,lumberjack,beekeeper',
+'an activity':'football,basketball,tennis,bowling,golf,swimming,fishing,camping,dancing,painting,sleeping,running,juggling,surfing,skiing,cooking,reading,singing,knitting,gardening,baking,skipping,hiking,climbing,cycling,karate,yoga,ice skating,snowboarding,diving,rowing,archery,darts,snooker,ping pong,badminton,rugby,cricket,hockey,volleyball,tug of war,hide and seek,sneezing,yawning,crying,laughing,waving,clapping,sleepwalking,brushing teeth,taking a selfie,washing up,hoovering,shopping,queueing,typing,singing in the shower,walking the dog,trampolining,bungee jump,skydiving,limbo',
+'a body part':'eye,nose,hand,foot,tooth,ear,beard,smile,elbow,knee,thumb,finger,toe,eyebrow,moustache,lips,tongue,hair,ponytail,belly button,chin,shoulder,muscle,footprint,fingerprint,freckles,heart,brain',
+'something in the office':'photocopier,swivel chair,desk,filing cabinet,whiteboard,sticky note,coffee machine,water cooler,lanyard,name badge,spreadsheet,email,projector,video call,lunchbox,mouse mat,office plant,hole punch,in tray,fire drill,coffee break,meeting,deadline,biscuit tin,payslip,team photo',
+'a thing you celebrate with':'christmas tree,fireworks,birthday,treasure,party hat,present,parachute,rollercoaster,ferris wheel,sandcastle,party popper,bunting,candle,pinata,wedding cake,confetti,easter egg,pumpkin,jack o lantern,sparkler,bonfire,christmas stocking,cracker,advent calendar,mistletoe,wreath,bauble,sleigh,santa hat,valentine card,birthday cake,disco ball,karaoke,trophy'};
 const CAT={};for(const k in GROUPS)GROUPS[k].split(',').forEach(w=>CAT[w]=CAT[w]||k);
 const WORDS=Object.keys(CAT);
 // shortcut: small blocklist on whole words, swap for a proper library if strangers ever play
@@ -152,7 +154,15 @@ const COLORS=['#000000','#ffffff','#7f7f7f','#c3c3c3','#e53935','#ff8a65','#fb8c
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
 function lev(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
-const isClose=(g,w)=>{g=norm(g);w=norm(w);return g!==w&&w.length>=4&&lev(g,w)<=1};
+// typo-tolerant guessing: spaces, plurals and small slips count, but never if the guess is a different word on the list (horse vs house)
+const squash=w=>norm(w).replace(/ /g,''),stem=w=>squash(w).replace(/(es|s)$/,'');
+const typoTol=n=>n>=8?2:n>=5?1:0;
+function isRight(g,w){
+  const a=squash(g),b=squash(w);if(!a)return false;if(a===b)return true;
+  if(CAT[norm(g)]&&norm(g)!==norm(w))return false;
+  return(stem(g)===stem(w)&&stem(w).length>=3)||lev(a,b)<=typoTol(b.length);
+}
+const isClose=(g,w)=>{const a=squash(g),b=squash(w);return!isRight(g,w)&&b.length>=4&&lev(a,b)<=typoTol(b.length)+1};
 const mask=(w,rev)=>[...w].map((c,i)=>c===' '||rev.includes(i)?c:'_').join('');
 const guessPoints=(left,time,order)=>Math.max(50,Math.round(50+350*left/time)-20*order);
 const drawerPoints=(n,total)=>total?Math.round(250*n/total):0;
@@ -317,7 +327,7 @@ function guess(p,text){
   text=clean(String(text||'').slice(0,80).trim());if(!p||!text)return;
   const drawing=G.phase==='draw';
   if(drawing&&p.id!==G.drawer&&!p.guessed){
-    if(norm(text)===norm(G.word)){
+    if(isRight(text,G.word)){
       p.guessed=true;p.score+=guessPoints(G.left,G.s.time,G.guessOrder++);
       send(p.id,{t:'word',w:G.word});sysChat(p.name+' guessed the word!','good');sync();checkAllGuessed();return;
     }
@@ -391,7 +401,7 @@ function qrCanvas(text,px,label){
 const joinLink=()=>location.href.split('#')[0]+'#'+code;
 function sideQr(){if(!presenting)return null;qrJoin=qrJoin||qrCanvas(joinLink(),150);return qrJoin?el('div',{className:'sideqr'},qrJoin,el('div',{},'Scan to join')):null}
 function render(){
-  const pl=$('players');pl.replaceChildren(el('h3',{},'Players '+V.players.length+'/'+MAX_PLAYERS));const sq=V.phase!=='lobby'&&sideQr();
+  const pl=$('players');pl.classList.toggle('compact',V.players.length>10);pl.replaceChildren(el('h3',{},'Players '+V.players.length+'/'+MAX_PLAYERS));const sq=V.phase!=='lobby'&&sideQr();
   [...V.players].sort((a,b)=>b.score-a.score).forEach((p,i)=>{
     const dr=p.id===V.drawer&&V.phase!=='end'&&V.phase!=='lobby';
     pl.append(el('div',{className:'pl'+(p.id===myId?' me':'')+(p.guessed?' ok':'')+(dr?' dr':'')},avEl(p.av|0),
@@ -495,7 +505,11 @@ if(location.hash==='#test'){
   const ok=(c,m)=>{out.push((c?'PASS ':'FAIL ')+m);if(!c)fails++};
   ok(norm('  Ice-Cream! ')==='icecream'&&norm('Ice  cream')==='ice cream','norm');
   ok(lev('kitten','sitting')===3&&lev('','abc')===3,'levenshtein');
-  ok(isClose('penguim','penguin')&&!isClose('penguin','penguin')&&!isClose('cat','cap')&&!isClose('dog','banana'),'isClose');
+  ok(isClose('penguim','penguin')===false&&isRight('penguim','penguin')&&!isClose('penguin','penguin')&&!isClose('cat','cap')&&!isClose('dog','banana'),'isClose');
+  ok(isRight('Elefant','elephant')&&isRight('icecream','ice cream')&&isRight('Ice-Cream!','ice cream')&&isRight('cats','cat')&&isRight('butterflys','butterfly')&&isRight('helicoptr','helicopter'),'typos, spaces and plurals count as right');
+  ok(!isRight('house','horse')&&!isRight('car','cat')&&!isRight('mouse','moose')&&!isRight('bat','cat')&&!isRight('','cat')&&!isRight('dog','banana'),'a different real word is never accepted');
+  ok(isClose('cakr','cake')&&isRight('elphnt','elephant')&&!isClose('xylophone','elephant'),'near misses get a so-close nudge');
+  ok(WORDS.length>=650&&WORDS.every(w=>!isBad(w)),'big word list, all office safe ('+WORDS.length+')');
   ok(mask('hot dog',[1])==='_o_ ___','mask');
   ok(guessPoints(80,80,0)===400&&guessPoints(0,80,0)===50&&guessPoints(40,80,0)>guessPoints(40,80,1),'guessPoints');
   ok(drawerPoints(2,2)===250&&drawerPoints(0,3)===0&&drawerPoints(1,0)===0,'drawerPoints');
