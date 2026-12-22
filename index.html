@@ -93,6 +93,19 @@ canvas{width:100%;aspect-ratio:4/3;background:#fff;border-radius:15px;display:bl
 #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}
 #fx i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall linear forwards}
 @keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--r))}}
+.podium b{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* phones: guess box right under the drawing, all the tools in reach, and lobby/word/results panels as tall as they need */
+@media(max-width:900px){
+ #game{grid-template-columns:minmax(0,1fr)}.big{font-size:44px;padding:6px 16px;max-width:100%;overflow-wrap:anywhere}
+ header{padding:4px 12px}#miniLogo{font-size:28px!important}#game{gap:10px;padding:0 10px 10px}
+ #topbar{padding:4px 10px;margin-bottom:6px}#topbar[style*=hidden]{display:none}#timer{width:42px;height:42px;font-size:16px}#bar{margin-bottom:6px}#clue{padding:4px 10px;margin-bottom:6px}
+ #hint{font-size:18px;line-height:1.3;letter-spacing:0;white-space:pre-wrap;overflow-wrap:anywhere}#topbar{position:relative;grid-template-columns:auto 1fr}#roundLbl{position:absolute;top:-36px;right:0}#hint small{display:block}
+ #side{order:2;height:190px!important}#side h3{display:none}#chatForm{order:-1}#chatIn{margin:0 0 6px}#players{order:3}
+ #tools{margin-top:12px;padding:5px;gap:4px}#tools .grp:nth-child(n+2){order:2}#tools .grp:nth-child(4){order:1}#tools .swg{gap:2px!important}.sz{width:34px;height:34px}
+ #canvasWrap:has(#overlay:not([hidden])) #cv{display:none}#overlay{position:static;min-height:calc((100vw - 26px)*.75)}#overlay h2{font-size:34px}
+}
+@media(max-width:480px){.card{margin:8px auto;padding:20px}}
+@media(max-height:500px) and (orientation:landscape){#game{grid-template-columns:minmax(0,1fr) 240px}#side{height:auto!important;max-height:calc(100vh - 60px)}#players{grid-column:1/3}#canvasWrap{min-width:0;width:min(100%,calc((100vh - 130px)*4/3))}#overlay{min-height:calc(100vh - 130px)}#canvasWrap:has(#overlay:not([hidden])){width:100%}}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}#fx{display:none}}
 #testOut{white-space:pre-wrap;font-family:monospace;padding:16px}
 </style></head><body>
@@ -416,7 +429,7 @@ function render(){
   $('clue').hidden=!V.clue||!!myWord;$('clue').textContent=V.clue||'';
   $('roundLbl').textContent=V.round&&V.phase!=='lobby'?'Round '+Math.min(V.round,V.rounds)+'/'+V.rounds:'';
   const w=V.phase==='draw'?(myWord||V.hint):V.phase==='reveal'?V.word:'';
-  $('hint').replaceChildren(w?w.split('').join(' '):V.phase==='choose'?'...':'',w&&!(myWord&&V.phase==='draw')?el('small',{},'  '+w.replace(/ /g,'').length+' letters'):'');
+  $('hint').replaceChildren(w?w.split(' ').map(x=>x.split('').join('\u00A0')).join('   '):V.phase==='choose'?'...':'',w&&!(myWord&&V.phase==='draw')?el('small',{},'  '+w.replace(/ /g,'').length+' letters'):'');
   $('tools').hidden=!amDrawer();
   $('chatIn').placeholder=amDrawer()?'Chat (you are drawing)':myWord&&V.phase==='draw'?'Chat with other winners':'Type your guess...';
   renderOverlay();
